@@ -705,6 +705,23 @@ tr:last-child td{border-bottom:none}
   border-top:1px solid var(--border-strong);transform:rotate(45deg);
 }
 .info-tip b{color:var(--text)}
+/* Структурированные тултипы панелей прогноза и средних */
+.fc-horizon .info-tip{width:280px}
+.avg-panel .info-tip{width:270px}
+.info-tip .tip-block{margin-bottom:6px}
+.info-tip .tip-block-sm{margin-bottom:4px}
+.info-tip .tip-section{padding-top:6px;border-top:1px solid #263246}
+.info-tip .tip-section + .tip-section{margin-top:7px}
+.info-tip .tip-white{color:var(--text)}
+.info-tip .tip-amber{color:var(--amber)}
+.info-tip .tip-warning{display:block;margin-top:8px;padding:6px 0 0;border-top:1px solid #263246;color:var(--text-2);font-weight:400}
+.info-tip .tip-warning b{color:var(--text)}
+.info-tip .tip-vol-title{margin-bottom:5px}
+.info-tip .tip-vol-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;font-size:10px;font-weight:600;white-space:nowrap}
+.info-tip .tip-v-low{color:var(--mint)}
+.info-tip .tip-v-normal{color:#c4cdd8}
+.info-tip .tip-v-mid{color:var(--amber)}
+.info-tip .tip-v-high{color:var(--red)}
 /* подпись поля с (i): кнопка у правого края — тултип раскрывается влево и не режется drawer'ом */
 .field label:has(.info-btn){display:flex;align-items:center;justify-content:space-between}
 /* браузер пересылает :hover с <label> на вложенный labelable-элемент (кнопку i) —

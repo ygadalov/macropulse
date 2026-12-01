@@ -11,7 +11,7 @@
 <link rel="icon" href="./favicon-16x16.png" type="image/png" sizes="16x16">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
 <link rel="stylesheet" href="./src/fonts.css">
-<link rel="stylesheet" href="./src/styles.css?v=20261126a">
+<link rel="stylesheet" href="./src/styles.css?v=20261202d">
 <script src="./src/vendor/chart.umd.min.js"></script>
 </head>
 <body>
@@ -161,7 +161,7 @@
   <aside class="col col-right">
     <section class="panel" id="fcPanel">
       <div class="field fc-horizon">
-        <label for="horizon"><span>Горизонт прогноза — <b id="horizonVal">14 дн.</b></span> <button class="csv-btn" id="fcCsv" title="Скачать таблицу прогноза в CSV" aria-label="Скачать таблицу прогноза в CSV"><svg viewBox="0 0 10 10" fill="none"><path d="M5 1v4.5M2.8 3.8 5 6l2.2-2.2M1.5 8.5h7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button> <button class="info-btn" aria-label="Как читать прогноз" aria-expanded="false">i<span class="info-tip" role="tooltip">Горизонт считается в днях установки курса ЦБ (обычно вт–сб); вс/пн в счёт не входят — действует субботняя установка, поэтому приглушённые строки вс/пн повторяют субботний прогноз. «Базовый» — медианный прогноз ансамбля на день. «Нижний»/«Верхний» — границы полосы 90 %: с вероятностью ~90 % факт останется внутри них. Для расходов в валюте закладывайте верхнюю границу, для валютных доходов — нижнюю.</span></button></label>
+        <label for="horizon"><span>Горизонт прогноза — <b id="horizonVal">14 дн.</b></span> <button class="csv-btn" id="fcCsv" title="Скачать таблицу прогноза в CSV" aria-label="Скачать таблицу прогноза в CSV"><svg viewBox="0 0 10 10" fill="none"><path d="M5 1v4.5M2.8 3.8 5 6l2.2-2.2M1.5 8.5h7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button> <button class="info-btn" aria-label="Как читать прогноз" aria-expanded="false">i<span class="info-tip" role="tooltip"><div class="tip-block"><b class="tip-white">Горизонт</b> — дни установки курса ЦБ. Вс/пн повторяют субботний прогноз.</div><div class="tip-block-sm"><b class="tip-white">Базовый</b> — медианный прогноз ансамбля на день.</div><div class="tip-block"><b class="tip-amber">Нижний / Верхний</b> — границы полосы 90 %: диапазон, в котором ожидается фактический курс.</div><div class="tip-section"><b class="tip-white">Как использовать</b><br>Для расходов в валюте — <b class="tip-amber">верхняя</b> граница, для валютных доходов — <b class="tip-amber">нижняя</b>.</div><div class="tip-warning"><div><b>Неопределённость растёт с горизонтом.</b> Чем дальше прогноз, тем шире диапазон и ниже надёжность ориентира.</div></div></span></button></label>
         <div class="sliderbox">
           <input type="range" id="horizon" min="3" max="60" step="1" value="14" aria-describedby="horizonVal">
           <i class="tick" style="left:19.3%"></i><i class="tick" style="left:47.4%"></i><i class="tick" style="left:73.7%"></i>
@@ -183,7 +183,7 @@
     </section>
 
     <section class="panel avg-panel">
-      <h2>Средний курс за период <button class="csv-btn" id="avgCsv" title="Скачать таблицу средних в CSV" aria-label="Скачать таблицу средних в CSV"><svg viewBox="0 0 10 10" fill="none"><path d="M5 1v4.5M2.8 3.8 5 6l2.2-2.2M1.5 8.5h7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button> <button class="info-btn" aria-label="Как считается среднее" aria-expanded="false">i<span class="info-tip" role="tooltip">Разбивка текущего окна анализа. «Ср.курс» — среднее официальных курсов ЦБ, взвешенное по календарным дням действия каждой установки (пятничный курс действует и на выходные): подходит для потоков, равномерно распределённых по дням. «Волат., год.» — σ дневных лог-изменений между днями установки ЦБ внутри периода, в годовом выражении: чем выше, тем сильнее колебался курс. Цвет — уровень: мятный < 7 % (низкая), обычный 7–12 % (норма), янтарный 12–20 % (средняя), красный > 20 % (высокая). Нижняя строка — итог за всё окно. Звёздочка (*) — период ещё не завершён: расчёт по имеющимся на сегодня дням; «—» — данных для волатильности недостаточно.</span></button></h2>
+      <h2>Средний курс за период <button class="csv-btn" id="avgCsv" title="Скачать таблицу средних в CSV" aria-label="Скачать таблицу средних в CSV"><svg viewBox="0 0 10 10" fill="none"><path d="M5 1v4.5M2.8 3.8 5 6l2.2-2.2M1.5 8.5h7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button> <button class="info-btn" aria-label="Как считается среднее" aria-expanded="false">i<span class="info-tip" role="tooltip"><div class="tip-block"><b>Разбивка</b> — текущее окно анализа по месяцам, кварталам или годам.</div><div class="tip-block"><b>Ср. курс</b> — среднее официальных курсов ЦБ, взвешенное по календарным дням действия каждой установки. Подходит для равномерно распределённых по дням потоков.</div><div class="tip-block"><b>Волат., год.</b> — σ дневных лог-изменений между днями установки ЦБ в годовом выражении: чем выше, тем сильнее колебался курс.</div><div class="tip-section"><div class="tip-vol-title"><b>Уровень волатильности</b></div><div class="tip-vol-grid"><div class="tip-v-low">● &nbsp;&lt; 7 % — низкая</div><div class="tip-v-normal">● &nbsp;7–12 % — норма</div><div class="tip-v-mid">● &nbsp;12–20 % — средняя</div><div class="tip-v-high">● &nbsp;&gt; 20 % — высокая</div></div></div><div class="tip-section"><b>Итого</b> — расчёт за всё окно. <b>*</b> — период ещё не завершён. <b>—</b> — данных для волатильности недостаточно.</div></span></button></h2>
       <div class="seg avg-seg" role="group" aria-label="Период усреднения" id="avgSeg">
         <button data-avg="m" aria-pressed="true">Месяц</button>
         <button data-avg="q" aria-pressed="false">Квартал</button>
@@ -398,6 +398,6 @@
 
 <script src="./fx-history.js"></script>
 <script src="./kzt-history.js"></script>
-<script src="./src/main.js?v=20261126a"></script></script>
+<script src="./src/main.js?v=20261202d"></script></script>
 </body>
 </html>
