@@ -11,7 +11,7 @@
 <link rel="icon" href="./favicon-16x16.png" type="image/png" sizes="16x16">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
 <link rel="stylesheet" href="./src/fonts.css">
-<link rel="stylesheet" href="./src/styles.css?v=20261202d">
+<link rel="stylesheet" href="./src/styles.css?v=20261222f">
 <script src="./src/vendor/chart.umd.min.js"></script>
 </head>
 <body>
@@ -143,6 +143,7 @@
           <span class="fc-item"><i class="fc"></i>Прогноз</span>
           <span class="fc-item"><i class="bd"></i>90% интервал</span>
           <span><i class="tr"></i>Тренд</span>
+          <span class="ma-toggle spread-toggle" id="spreadToggle" role="button" tabindex="0" aria-pressed="false" title="Расхождение курсов ЦБ РФ и НБ РК на общие даты установки — клик: показать/скрыть"><i class="spread-line"></i>Спред</span>
           <span class="ma-toggle" data-ma="20" role="button" tabindex="0" aria-pressed="false" title="Скользящая средняя за 20 дней установки — клик: показать/скрыть"><i class="ma20"></i>MA20</span>
           <span class="ma-toggle" data-ma="50" role="button" tabindex="0" aria-pressed="false" title="Скользящая средняя за 50 дней установки — клик: показать/скрыть"><i class="ma50"></i>MA50</span>
           <span class="ma-toggle" data-ma="200" role="button" tabindex="0" aria-pressed="false" title="Скользящая средняя за 200 дней установки — клик: показать/скрыть"><i class="ma200"></i>MA200</span>
@@ -153,6 +154,23 @@
         <canvas id="fxChart" role="img" aria-label="График курса: история, прогноз и тренд. Клик по графику выбирает дату — пересчёт показателей на выбранный день"></canvas>
         <div class="state-msg" id="chartState"><div class="state-box"><div class="t skel">Загрузка курсов ЦБ РФ…</div><div class="pbar indet"><div class="pbar-fill"></div></div></div></div>
       </div>
+      <section class="spread-panel" id="spreadPanel" hidden aria-label="Спред между официальными курсами">
+        <div class="spread-head">
+          <div>
+            <div class="spread-title" id="spreadTitle">Спред: ЦБ РФ относительно НБ РК</div>
+            <div class="spread-sub" id="spreadSub">ЦБ РФ − курс через НБ РК · % от курса ЦБ РФ</div>
+          </div>
+          <div class="spread-tools">
+            <div class="seg spread-unit" id="spreadUnit" role="group" aria-label="Единицы спреда">
+              <button data-unit="pct" aria-pressed="true" title="Спред в процентах от прямого курса активного источника">%</button>
+              <button data-unit="delta" aria-pressed="false" title="Абсолютная разница курсов в валюте котировки за единицу базовой валюты">Δ</button>
+            </div>
+            <div class="spread-latest"><span id="spreadLatest">—</span><small id="spreadDate">—</small></div>
+          </div>
+        </div>
+        <div class="spread-chart"><canvas id="spreadChart" role="img" aria-label="Динамика спреда между официальными курсами в процентах"></canvas></div>
+        <div class="spread-note"><span id="spreadCoverage">Общие даты установки</span><span>Расхождение фиксингов ≠ арбитраж</span></div>
+      </section>
     </div>
 
   </section>
@@ -398,6 +416,6 @@
 
 <script src="./fx-history.js"></script>
 <script src="./kzt-history.js"></script>
-<script src="./src/main.js?v=20261202d"></script></script>
+<script src="./src/main.js?v=20261222f"></script></script>
 </body>
 </html>

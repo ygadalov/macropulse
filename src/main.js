@@ -14,6 +14,10 @@
   var state = { base: 'USD', quote: 'EUR', windowDays: 365, horizon: 14, src: 'cbr', manual: null };
   /* state.manual = {from,to} ISO — ручной диапазон (только сессия, не сохраняем) */
   var chart = null;
+  var spreadChart = null;
+  var mainChartLabels = []; /* единая ось X основного графика и панели спреда */
+  var spreadOn = false; /* восстанавливается из настроек при запуске, по умолчанию панель скрыта */
+  var spreadUnit = 'pct'; /* pct | delta; разница на сумму операции не рассчитывается */
   var loadSeq = 0;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -952,6 +956,7 @@
     }
     renderPeriod(dates, fcDates, n);
     renderChart(dates, values, fcDates, fcVals, bandHi, bandLo, reg, n, maMap, pinIdx);
+    renderSpread(dates[0], dates[n - 1]);
     /* панель справа: прогноз либо «Итоги периода» (ручной исторический диапазон) */
     var fcPanel = $('fcPanel'), rangePanel = $('rangePanel');
     if (fcPanel && rangePanel) {
@@ -1112,6 +1117,7 @@
     /* пин — только вертикальный маркер поверх обычного графика: состав
        датасетов (история/прогноз/полоса/тренд) от пина не зависит */
     var labels = hDates.concat(fcD);
+    mainChartLabels = labels.slice(); /* спред использует тот же диапазон, включая прогноз */
     var histData = hVals.concat(new Array(fcN).fill(null));
     /* прогноз начинаем от последней исторической точки, чтобы линия была непрерывной */
     var fcData = new Array(m - 1).fill(null).concat([hVals[m - 1]]).concat(eV.v);
@@ -1201,6 +1207,7 @@
       },
       options: {
         responsive: true, maintainAspectRatio: false,
+        layout: { padding: { left: 18 } },
         animation: false, /* анимация тысячи точек на слабом CPU — главный источник фризов */
         interaction: { mode: 'index', intersect: false },
         /* клик по графику — пин-дата на ближайший день ряда (повторный клик
@@ -1216,7 +1223,8 @@
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: '#0c1220', borderColor: '#243356', borderWidth: 1,
+            position: 'average', xAlign: 'right', yAlign: 'center', caretPadding: 10, caretSize: 5,
+            backgroundColor: '#0c1220', borderColor: '#243356', borderWidth: 1, borderRadius: 4,
             titleColor: '#8b9bb4', bodyColor: '#d7e1ef',
             titleFont: { family: "'JetBrains Mono', monospace", size: 11 },
             bodyFont: { family: "'JetBrains Mono', monospace", size: 12 },
@@ -1254,6 +1262,7 @@
           },
           y: {
             position: 'right',
+            afterFit: function (scale) { scale.width = 68; }, /* совпадает с панелью спреда — общие координаты пина */
             grid: { color: 'rgba(26,37,64,.6)' },
             ticks: {
               color: '#5b6b84',
@@ -1271,6 +1280,181 @@
 
     if (chart) { chart.destroy(); }
     chart = new Chart($('fxChart').getContext('2d'), cfg);
+  }
+
+  /* ---------- спред официальных фиксингов ЦБ РФ ↔ НБ РК ----------
+     Ракурс задаётся активным источником. Используются только точные общие даты:
+     никакого ffill и подтягивания ближайшего дня. Для кросс-пары обе валюты
+     переводятся в нумерарий активного источника, затем сравниваются отношения. */
+  function renderSpread(startISO, endISO) {
+    var panel = $('spreadPanel');
+    if (!panel) return;
+    panel.hidden = !spreadOn;
+    if (!spreadOn) return;
+
+    var active = state.src === 'cbr' ? storeCbr : storeNbk;
+    var other = state.src === 'cbr' ? storeNbk : storeCbr;
+    var activeName = state.src === 'cbr' ? 'ЦБ РФ' : 'НБ РК';
+    var otherName = state.src === 'cbr' ? 'НБ РК' : 'ЦБ РФ';
+    function exact(store, code, iso) {
+      if (code === store.num) return 1;
+      var map = store.cur[code];
+      return map && map[iso] != null ? map[iso] : null;
+    }
+    var points = [], allDates = [], pointByDate = {};
+    var d = new Date(startISO + 'T12:00:00Z'), end = new Date(endISO + 'T12:00:00Z');
+    while (d <= end) {
+      var iso = isoDay(d);
+      allDates.push(iso);
+      var aB = exact(active, state.base, iso), aQ = exact(active, state.quote, iso);
+      var oB = exact(other, state.base, iso), oQ = exact(other, state.quote, iso);
+      var bridge = exact(active, other.num, iso);
+      if (aB != null && aQ != null && oB != null && oQ != null && bridge != null) {
+        var direct = aB / aQ;
+        var implied = (oB * bridge) / (oQ * bridge);
+        if (direct > 0 && implied > 0) {
+          var point = { d: iso, direct: direct, implied: implied, delta: direct - implied, spread: (direct - implied) / direct * 100 };
+          points.push(point); pointByDate[iso] = point;
+        }
+      }
+      d = new Date(d.getTime() + 864e5);
+    }
+
+    var isDelta = spreadUnit === 'delta';
+    $('spreadTitle').textContent = 'Спред: ' + activeName + ' − эквивалент через ' + otherName;
+    $('spreadSub').textContent = isDelta
+      ? 'Прямой курс − эквивалент · ' + state.quote + ' за 1 ' + state.base
+      : 'Положительный: прямой курс ' + activeName + ' выше · % от курса ' + activeName;
+    function deltaText(v) { return (v > 0 ? '+' : '') + fmt(v) + ' ' + state.quote; }
+    var last = points[points.length - 1];
+    var pinned = pinDate ? (pointByDate[pinDate] || null) : null;
+    var shown = pinDate ? pinned : last;
+    $('spreadLatest').textContent = shown
+      ? (isDelta ? deltaText(shown.delta) : (shown.spread > 0 ? '+' : '') + shown.spread.toFixed(2).replace('.', ',') + ' %')
+      : '—';
+    var shownValue = shown ? (isDelta ? shown.delta : shown.spread) : 0;
+    $('spreadLatest').className = pinDate ? 'pin' : (shownValue > 0 ? 'pos' : shownValue < 0 ? 'neg' : '');
+    $('spreadDate').textContent = pinDate
+      ? fmtDateShort(pinDate) + (pinned ? '' : ' · нет общей даты')
+      : (last ? fmtDateShort(last.d) : 'нет данных');
+    $('spreadDate').className = pinDate ? 'pin' : '';
+    $('spreadCoverage').textContent = points.length
+      ? points.length + ' совпадающих дат · ' + fmtDateShort(points[0].d) + ' — ' + fmtDateShort(last.d)
+      : 'Нет общих дат установки';
+
+    var spreadFillPlugin = {
+      id: 'spreadFill',
+      beforeDatasetsDraw: function (c) {
+        var area = c.chartArea, ctx = c.ctx;
+        var pts = c.getDatasetMeta(0).data, vals = c.data.datasets[0].data;
+        var zeroY = c.scales.y.getPixelForValue(0);
+        if (!pts || pts.length < 2) return;
+        function polygon(vertices, color) {
+          ctx.beginPath(); ctx.moveTo(vertices[0][0], vertices[0][1]);
+          for (var j = 1; j < vertices.length; j++) ctx.lineTo(vertices[j][0], vertices[j][1]);
+          ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+        }
+        ctx.save(); ctx.beginPath(); ctx.rect(area.left, area.top, area.right - area.left, area.bottom - area.top); ctx.clip();
+        for (var i = 0; i < pts.length - 1; i++) {
+          if (!pts[i] || !pts[i + 1]) continue;
+          var p0 = pts[i], p1 = pts[i + 1], v0 = vals[i].y, v1 = vals[i + 1].y;
+          if (v0 >= 0 && v1 >= 0) {
+            polygon([[p0.x, p0.y], [p1.x, p1.y], [p1.x, zeroY], [p0.x, zeroY]], 'rgba(52,211,153,.13)');
+          } else if (v0 <= 0 && v1 <= 0) {
+            polygon([[p0.x, p0.y], [p1.x, p1.y], [p1.x, zeroY], [p0.x, zeroY]], 'rgba(248,113,113,.13)');
+          } else {
+            var t = (0 - v0) / (v1 - v0), xi = p0.x + (p1.x - p0.x) * t;
+            if (v0 > 0) {
+              polygon([[p0.x, p0.y], [xi, zeroY], [p0.x, zeroY]], 'rgba(52,211,153,.13)');
+              polygon([[xi, zeroY], [p1.x, p1.y], [p1.x, zeroY]], 'rgba(248,113,113,.13)');
+            } else {
+              polygon([[p0.x, p0.y], [xi, zeroY], [p0.x, zeroY]], 'rgba(248,113,113,.13)');
+              polygon([[xi, zeroY], [p1.x, p1.y], [p1.x, zeroY]], 'rgba(52,211,153,.13)');
+            }
+          }
+        }
+        ctx.strokeStyle = 'rgba(139,155,180,.52)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(area.left, zeroY); ctx.lineTo(area.right, zeroY); ctx.stroke();
+        ctx.restore();
+      },
+      afterDatasetsDraw: function (c) {
+        if (!pinDate) return;
+        var xi = c.data.labels.indexOf(pinDate);
+        if (xi < 0) return;
+        var x = c.scales.x.getPixelForValue(xi), area = c.chartArea, ctx = c.ctx;
+        ctx.save(); ctx.strokeStyle = '#c4b5fd'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(x, area.top); ctx.lineTo(x, area.bottom); ctx.stroke(); ctx.setLineDash([]);
+        var p = pointByDate[pinDate];
+        if (p) {
+          var y = c.scales.y.getPixelForValue(isDelta ? p.delta : p.spread);
+          ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fillStyle = '#c4b5fd'; ctx.fill();
+        }
+        ctx.restore();
+      }
+    };
+    if (spreadChart) spreadChart.destroy();
+    var mainLabelSet = Object.create(null);
+    mainChartLabels.forEach(function (iso) { mainLabelSet[iso] = true; });
+    var plotPoints = points.filter(function (p) { return !mainChartLabels.length || mainLabelSet[p.d]; });
+    spreadChart = new Chart($('spreadChart').getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: mainChartLabels.length ? mainChartLabels : allDates,
+        datasets: [{
+          label: isDelta ? 'Δ' : 'Спред',
+          data: plotPoints.map(function (p) { return { x: p.d, y: isDelta ? p.delta : p.spread }; }),
+          borderColor: '#22d3ee', borderWidth: 1.4, pointRadius: 0, pointHitRadius: 8,
+          pointHoverRadius: 3, pointHoverBackgroundColor: '#22d3ee',
+          tension: .12, fill: false, spanGaps: false
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        layout: { padding: { left: 18 } },
+        onClick: function (evt, elements, ch) {
+          var pts = ch.getElementsAtEventForMode(evt, 'index', { intersect: false }, true);
+          if (!pts.length) return;
+          var hit = pts[0];
+          var raw = ch.data.datasets[hit.datasetIndex].data[hit.index];
+          var lab = raw && raw.x;
+          if (pointByDate[lab]) setTimeout(function () { setPin(lab); }, 0);
+        },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            position: 'average', xAlign: 'right', yAlign: 'center', caretPadding: 10, caretSize: 5,
+            backgroundColor: '#0c1220', borderColor: '#243356', borderWidth: 1, borderRadius: 4,
+            titleColor: '#8b9bb4', bodyColor: '#d7e1ef', displayColors: false, padding: 10,
+            titleFont: { family: "'JetBrains Mono', monospace", size: 10 },
+            bodyFont: { family: "'JetBrains Mono', monospace", size: 11 },
+            callbacks: {
+              title: function (items) { return items.length ? fmtDateRU(items[0].label) : ''; },
+              label: function (item) {
+                var p = pointByDate[item.label];
+                if (!p) return [];
+                return ['Спред: ' + (p.spread > 0 ? '+' : '') + p.spread.toFixed(2).replace('.', ',') + ' %',
+                  'Δ: ' + deltaText(p.delta), activeName + ': ' + fmt(p.direct), 'Через ' + otherName + ': ' + fmt(p.implied)];
+              }
+            }
+          }
+        },
+        scales: {
+          x: { display: false, grid: { display: false } },
+          y: {
+            position: 'right',
+            afterFit: function (scale) { scale.width = 68; },
+            grid: { color: function (ctx) { return ctx.tick.value === 0 ? 'rgba(139,155,180,.48)' : 'rgba(26,37,64,.6)'; } },
+            ticks: {
+              color: '#5b6b84', maxTicksLimit: 3,
+              font: { family: "'JetBrains Mono', monospace", size: 9 },
+              callback: function (v) { return isDelta ? fmt(v) : (v > 0 ? '+' : '') + Number(v).toFixed(1).replace('.', ',') + ' %'; }
+            }
+          }
+        }
+      },
+      plugins: [spreadFillPlugin]
+    });
   }
 
   /* ---------- таблица прогноза: база + границы полосы 90 % на каждый день ---------- */
@@ -1513,14 +1697,14 @@
      выбор запоминается в настройках; переключение — мгновенный перерендер
      без обхода сети (как смена горизонта) */
   function applyMaToggles() {
-    document.querySelectorAll('.ma-toggle').forEach(function (el) {
+    document.querySelectorAll('.ma-toggle:not(.spread-toggle)').forEach(function (el) {
       var p = el.dataset.ma;
       var on = !!settings.ma[p];
       el.classList.toggle('on', on);
       el.setAttribute('aria-pressed', String(on));
     });
   }
-  document.querySelectorAll('.ma-toggle').forEach(function (el) {
+  document.querySelectorAll('.ma-toggle:not(.spread-toggle)').forEach(function (el) {
     function flip() {
       var p = el.dataset.ma;
       settings.ma[p] = !settings.ma[p];
@@ -1532,6 +1716,32 @@
     el.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); }
     });
+  });
+  function applySpreadUI() {
+    var el = $('spreadToggle');
+    el.classList.toggle('on', spreadOn);
+    el.setAttribute('aria-pressed', String(spreadOn));
+    $('spreadUnit').querySelectorAll('button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.unit === spreadUnit));
+    });
+  }
+  function flipSpread() {
+    spreadOn = !spreadOn;
+    settings.spread = spreadOn; settingsSave();
+    applySpreadUI();
+    if (lastRows) renderSpread(lastRows[0].d, lastRows[lastRows.length - 1].d);
+  }
+  $('spreadToggle').addEventListener('click', flipSpread);
+  $('spreadToggle').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipSpread(); }
+  });
+  $('spreadUnit').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-unit]');
+    if (!btn || btn.dataset.unit === spreadUnit) return;
+    spreadUnit = btn.dataset.unit;
+    settings.spreadUnit = spreadUnit; settingsSave();
+    this.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+    if (lastRows) renderSpread(lastRows[0].d, lastRows[lastRows.length - 1].d);
   });
 
   /* ---------- пин-дата: поле в бейдже шапки графика, крестик, Esc ---------- */
@@ -1680,7 +1890,7 @@
   $('horizon').style.setProperty('--fill', ((14 - 3) / 57 * 100) + '%');
 
   /* ---------- настройки (выдвижная панель) ---------- */
-  var settings = { autoMin: 0, modelMode: 'auto', holt: { alpha: 0.6, beta: 0.1, phi: 0.95 }, winDays: 180, ma: { 20: false, 50: false, 200: false }, src: 'cbr', ticker: 'marquee' };
+  var settings = { autoMin: 0, modelMode: 'auto', holt: { alpha: 0.6, beta: 0.1, phi: 0.95 }, winDays: 180, ma: { 20: false, 50: false, 200: false }, spread: false, spreadUnit: 'pct', src: 'cbr', ticker: 'marquee' };
   var lastSeriesEnd = null; /* последняя дата установки в загруженном ряде */
   var autoTimer = null;
 
@@ -1702,6 +1912,8 @@
         });
       }
       if (s.src === 'nbk') settings.src = 'nbk';
+      if (typeof s.spread === 'boolean') settings.spread = s.spread;
+      if (s.spreadUnit === 'delta' || s.spreadUnit === 'pct') settings.spreadUnit = s.spreadUnit;
       if (s.ticker === 'marquee' || s.ticker === 'static' || s.ticker === 'hidden') settings.ticker = s.ticker;
     } catch (e) { /* noop */ }
   }
@@ -2139,6 +2351,9 @@
     syncHdrH();
     applyRail(railPref() || (window.innerWidth < 1180 ? 'mini' : 'full'), false);
     settingsLoad();
+    spreadOn = !!settings.spread;
+    spreadUnit = settings.spreadUnit === 'delta' ? 'delta' : 'pct';
+    applySpreadUI();
     syncTickerSeg();
     applyTicker();
     applyWindowFromSettings();

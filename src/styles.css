@@ -262,6 +262,7 @@ input[type=range]::-moz-range-thumb{
 .legend i.ma20{border-top-color:var(--mint)}
 .legend i.ma50{border-top-color:var(--amber)}
 .legend i.ma200{border-top-color:var(--red)}
+.legend i.spread-line{border-top-color:var(--cyan);border-top-style:dashed}
 .legend .ma-toggle{cursor:pointer;user-select:none;opacity:.38;transition:opacity .15s}
 .legend .ma-toggle:hover{opacity:.7}
 .legend .ma-toggle.on{opacity:1;color:var(--text)}
@@ -275,6 +276,34 @@ input[type=range]::-moz-range-thumb{
 .chart-period .sep{color:var(--border-strong)}
 .chart-wrap{position:relative;height:420px}
 .chart-wrap canvas{cursor:crosshair} /* клик по графику ставит пин-дату */
+
+/* Отключаемый спред официальных фиксингов — отдельная шкала в процентах или валюте котировки */
+.spread-panel{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);flex:none}
+.spread-panel[hidden]{display:none}
+.spread-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:4px}
+.spread-title{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--text)}
+.spread-sub{margin-top:3px;font-size:9px;line-height:1.4;color:var(--text-3)}
+.spread-tools{display:flex;align-items:center;gap:14px}
+.spread-unit{grid-template-columns:repeat(2,22px);gap:2px;flex:none}
+.spread-unit button{height:18px;padding:0;font-size:9px}
+.spread-latest{display:flex;align-items:baseline;gap:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.spread-latest>span{font-size:15px;font-weight:700;color:var(--cyan)}
+.spread-latest>span.pos{color:var(--mint)}
+.spread-latest>span.neg{color:var(--red)}
+.spread-latest>span.pin,.spread-latest small.pin{color:#c4b5fd}
+.spread-latest small{font-size:9px;color:var(--text-3)}
+.spread-chart{position:relative;height:112px}
+.spread-chart canvas{cursor:crosshair}
+.spread-note{display:flex;justify-content:space-between;gap:12px;margin-top:3px;font-size:9px;line-height:1.35;color:var(--text-3)}
+.spread-note span:last-child{color:var(--text-2)}
+@media(max-width:640px){
+  .spread-head{gap:8px}
+  .spread-title{font-size:10px}
+  .spread-sub{max-width:230px}
+  .spread-latest{display:grid;gap:1px;text-align:right}
+  .spread-chart{height:112px}
+  .spread-note{font-size:8px}
+}
 
 /* skeleton / error */
 .state-msg{
